@@ -1,0 +1,1578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RSA From Scratch — build it, use it, break it</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='90'%3E%F0%9F%94%90%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0d14; --bg2:#0d1119; --card:#11161f; --card2:#161d29;
+  --line:#1e2735; --line2:#2b3849;
+  --text:#e8eef6; --muted:#93a1b3; --faint:#61708300;
+  --accent:#4cc3ff; --accent2:#8b7bff;
+  --ok:#3ddc84; --bad:#ff6b5e; --warn:#ffc65c;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;
+  --sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{
+  margin:0; color:var(--text); font-family:var(--sans); line-height:1.55; font-size:15px;
+  background:
+    radial-gradient(1100px 520px at 85% -10%, rgba(76,195,255,.08), transparent 60%),
+    radial-gradient(900px 480px at -10% 15%, rgba(139,123,255,.07), transparent 55%),
+    var(--bg);
+  -webkit-font-smoothing:antialiased;
+}
+::selection{background:rgba(76,195,255,.3)}
+.wrap{max-width:1060px;margin:0 auto;padding:0 20px}
+a{color:var(--accent)}
+
+/* ---------- header ---------- */
+header.hero{padding:34px 0 10px}
+.hero-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px 18px}
+h1{margin:0;font-size:clamp(26px,4.5vw,38px);font-weight:800;letter-spacing:-.02em}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-badges{display:flex;gap:8px;flex-wrap:wrap}
+.tag{font:500 11px var(--mono);color:var(--muted);border:1px solid var(--line2);padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.02)}
+.lede{color:var(--muted);max-width:70ch;margin:10px 0 16px;font-size:15px}
+.banner{
+  display:flex;gap:10px;align-items:center;
+  background:linear-gradient(90deg, rgba(255,198,92,.14), rgba(255,107,94,.12));
+  border:1px solid rgba(255,198,92,.45); color:#ffd98a;
+  padding:11px 16px; border-radius:12px; font-weight:600; font-size:14px;
+}
+.formulas{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
+.formulas span{font:500 12.5px var(--mono);color:#bcd6ea;background:#0d121b;border:1px solid var(--line);padding:5px 11px;border-radius:9px}
+.hero-cta{margin:16px 0 6px;display:flex;gap:10px;flex-wrap:wrap}
+
+/* ---------- cards ---------- */
+.card{
+  background:linear-gradient(180deg,var(--card),var(--bg2));
+  border:1px solid var(--line); border-radius:var(--radius);
+  padding:22px; margin:20px 0; box-shadow:0 12px 34px rgba(0,0,0,.28);
+}
+.card h2{margin:0 0 2px;font-size:18px;font-weight:700;display:flex;align-items:center;gap:10px}
+.step-num{
+  width:27px;height:27px;border-radius:9px;flex:0 0 auto;
+  background:rgba(76,195,255,.12);color:var(--accent);
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:800;border:1px solid rgba(76,195,255,.3);font-family:var(--mono);
+}
+h3.sub{margin:26px 0 10px;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.explain{
+  color:var(--muted);font-size:13.5px;
+  background:rgba(147,161,179,.06);border-left:3px solid var(--line2);
+  padding:10px 14px;border-radius:0 10px 10px 0;margin:12px 0 16px;
+}
+.explain b{color:var(--text)}
+
+/* ---------- controls ---------- */
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.btn{
+  font:600 13.5px var(--sans); color:var(--text); background:var(--card2);
+  border:1px solid var(--line2); padding:9px 16px; border-radius:10px; cursor:pointer;
+  transition:border-color .15s, transform .05s, background .15s; user-select:none;
+}
+.btn:hover:not(:disabled){border-color:var(--accent);color:#fff}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:linear-gradient(180deg,#2b8fd6,#1e6fa9);border-color:#3aa0e0;color:#fff}
+.btn.primary:hover:not(:disabled){background:linear-gradient(180deg,#37a0e8,#227cb9)}
+.btn.danger{background:linear-gradient(180deg,#c9503f,#9d3a2c);border-color:#e0685c;color:#fff}
+.btn.danger:hover:not(:disabled){background:linear-gradient(180deg,#dd5c49,#b0432f)}
+.btn.ghost{background:transparent}
+.btn.tiny{font-size:11.5px;padding:4px 10px;border-radius:8px}
+.hint{color:var(--muted);font-size:12.5px}
+.status{font:500 13px var(--mono);color:var(--accent);min-height:20px;margin:6px 0}
+.status.err{color:var(--bad)}
+.status.okc{color:var(--ok)}
+
+.size-select{display:flex;flex-wrap:wrap;gap:8px}
+.pill{
+  font:600 13px var(--mono);color:var(--muted);background:#0d121b;
+  border:1px solid var(--line2);padding:7px 14px;border-radius:999px;cursor:pointer;transition:.15s;
+}
+.pill:hover{border-color:var(--accent);color:var(--text)}
+.pill.active{background:rgba(76,195,255,.14);border-color:var(--accent);color:#cfeaff;box-shadow:0 0 0 1px rgba(76,195,255,.25)}
+
+/* ---------- number tiles ---------- */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;margin-top:14px}
+.tiles:empty{display:none}
+.tile{background:#0d121b;border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.tile-top{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.tile-label{font-size:11px;font-weight:700;letter-spacing:.07em;color:var(--muted);text-transform:uppercase}
+.chip{font:500 11px var(--mono);color:var(--accent);background:rgba(76,195,255,.1);border:1px solid rgba(76,195,255,.28);padding:1px 8px;border-radius:999px;white-space:nowrap}
+.chip.green{color:var(--ok);background:rgba(61,220,132,.08);border-color:rgba(61,220,132,.3)}
+.chip.orange{color:var(--warn);background:rgba(255,198,92,.08);border-color:rgba(255,198,92,.3)}
+.num{font-family:var(--mono);font-size:12.5px;color:#d7e3f0;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.55}
+.num.clamped{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tile-actions{margin-left:auto;display:flex;gap:6px}
+.meta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.meta-row:empty{display:none}
+
+/* ---------- cipher ---------- */
+textarea{
+  width:100%;background:#0d121b;color:var(--text);border:1px solid var(--line2);
+  border-radius:12px;padding:12px 14px;font:14px var(--sans);resize:vertical;min-height:74px;
+}
+textarea:focus{outline:none;border-color:var(--accent)}
+.errorbox{
+  background:rgba(255,107,94,.1);border:1px solid rgba(255,107,94,.45);color:#ffb3aa;
+  border-radius:10px;padding:10px 14px;font-size:13.5px;margin:10px 0;
+}
+.recovered{
+  font:14px var(--mono);background:#0d121b;border:1px solid var(--line);
+  border-radius:10px;padding:10px 14px;margin-top:6px;overflow-wrap:anywhere;white-space:pre-wrap;
+}
+.badge{display:inline-flex;align-items:center;gap:6px;font:700 11.5px var(--mono);padding:3px 10px;border-radius:999px;letter-spacing:.05em}
+.badge.pass,.badge.survived{color:var(--ok);background:rgba(61,220,132,.1);border:1px solid rgba(61,220,132,.4)}
+.badge.fail,.badge.cracked{color:var(--bad);background:rgba(255,107,94,.1);border:1px solid rgba(255,107,94,.45)}
+.badge.pending{color:var(--muted);background:rgba(147,161,179,.08);border:1px solid var(--line2)}
+.badge.running{color:var(--warn);background:rgba(255,198,92,.08);border:1px solid rgba(255,198,92,.4)}
+
+/* ---------- attack ---------- */
+.target{font:12.5px var(--mono);color:var(--muted);background:#0d121b;border:1px solid var(--line);border-radius:10px;padding:9px 13px;overflow-wrap:anywhere;margin:4px 0 6px}
+.atk-live{margin:14px 0;padding:16px;background:#0d121b;border:1px solid var(--line);border-radius:12px}
+.atk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px;margin-bottom:14px}
+.atk-big{font:700 24px var(--mono);color:var(--text);line-height:1.2}
+.atk-big.time{color:var(--warn)}
+.bar{height:8px;background:#1a2230;border-radius:99px;overflow:hidden}
+.bar-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--warn),var(--bad));border-radius:99px;transition:width .12s linear}
+.outcome{margin:14px 0;padding:16px;border-radius:12px;border:1px solid}
+.outcome.cracked{background:rgba(255,107,94,.07);border-color:rgba(255,107,94,.4)}
+.outcome.survived{background:rgba(61,220,132,.06);border-color:rgba(61,220,132,.35)}
+.outcome-head{font-weight:700;font-size:15px;margin-bottom:8px}
+.outcome.cracked .outcome-head{color:#ff9d93}
+.outcome.survived .outcome-head{color:#8ff0b9}
+.outcome .note{color:var(--muted);font-size:13px;margin:8px 0 0}
+
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#0d121b}
+table.res{width:100%;border-collapse:collapse;font-size:13px;min-width:420px}
+.res th{color:var(--muted);text-align:left;font:700 11px var(--sans);padding:10px 14px;border-bottom:1px solid var(--line);text-transform:uppercase;letter-spacing:.07em}
+.res td{padding:9px 14px;border-bottom:1px solid rgba(30,39,53,.55);font-family:var(--mono);font-size:12.5px}
+.res tr:last-child td{border-bottom:none}
+.res td.empty,.empty{color:var(--muted);font-family:var(--sans);font-size:13px;padding:14px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:14px 0 6px;align-items:center}
+.legend .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.legend .dot.bad{background:var(--bad)}
+.legend .dot.ok{border:2px solid var(--ok);background:transparent;width:9px;height:9px}
+#chart svg{width:100%;height:auto;display:block}
+
+/* ---------- tests ---------- */
+.test-row{display:flex;gap:12px;align-items:flex-start;background:#0d121b;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
+.test-main{min-width:0;flex:1}
+.test-name{font:600 13.5px var(--mono);color:var(--text);overflow-wrap:anywhere}
+.test-why{color:var(--muted);font-size:12.5px;margin-top:2px}
+.test-detail{font:500 12px var(--mono);color:#9fd7ff;margin-top:6px;overflow-wrap:anywhere;display:none}
+.test-detail.show{display:block}
+.test-row .badge{flex:0 0 auto;margin-top:2px}
+
+/* ---------- footer / toast ---------- */
+footer{color:var(--muted);font-size:12.5px;padding:26px 0 40px;text-align:center}
+#toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);
+  background:#1c2534;border:1px solid var(--line2);color:var(--text);
+  padding:9px 18px;border-radius:999px;font:600 13px var(--sans);
+  opacity:0;pointer-events:none;transition:.25s;z-index:50;box-shadow:0 8px 24px rgba(0,0,0,.4);max-width:90vw;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:640px){
+  .card{padding:16px}
+  .wrap{padding:0 14px}
+  .atk-big{font-size:20px}
+  .btn{padding:9px 13px}
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-top">
+      <h1>RSA <em>From Scratch</em></h1>
+      <div class="hero-badges">
+        <span class="tag">native BigInt</span>
+        <span class="tag">zero libraries</span>
+        <span class="tag">Miller–Rabin · Pollard's rho</span>
+      </div>
+    </div>
+    <p class="lede">Generate real RSA keys, encrypt a message, then watch Pollard's rho tear the small keys apart — every algorithm hand-written in plain JavaScript.</p>
+    <div class="banner" role="alert"><span aria-hidden="true">⚠️</span> Educational textbook RSA — no padding, NOT secure for real use.</div>
+    <div class="formulas" aria-hidden="true">
+      <span>n = p·q</span><span>φ(n) = (p−1)(q−1)</span><span>e·d ≡ 1 (mod φ)</span><span>c = mᵉ mod n</span><span>m = cᵈ mod n</span>
+    </div>
+    <div class="hero-cta">
+      <button id="btnDemo" class="btn primary" type="button">▶ Full demo: generate → encrypt → break (64-bit)</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ============ 1. KEY GENERATION ============ -->
+  <section class="card" id="keygen">
+    <h2><span class="step-num">1</span> Key generation</h2>
+    <p class="explain">
+      RSA starts with two large random primes <b>p</b> and <b>q</b>. Their product <b>n</b> is published, but
+      <b>φ(n) = (p−1)(q−1)</b> stays secret — and without φ(n) you cannot compute the private exponent <b>d</b>.
+      The whole scheme rests on one asymmetry: multiplying primes is instant, factoring the product back is brutally hard.
+    </p>
+    <div class="row">
+      <div class="size-select" id="sizeBtns" role="group" aria-label="Key size in bits"></div>
+    </div>
+    <div class="row">
+      <button id="btnGen" class="btn primary" type="button">Generate key</button>
+      <span class="hint" id="eHint"></span>
+    </div>
+    <div class="status" id="genStatus" role="status"></div>
+    <div class="tiles" id="keyGrid"></div>
+    <div class="meta-row" id="keyMeta"></div>
+  </section>
+
+  <!-- ============ 2. ENCRYPT / DECRYPT ============ -->
+  <section class="card" id="cipher">
+    <h2><span class="step-num">2</span> Encrypt &amp; decrypt</h2>
+    <p class="explain">
+      Your message is UTF-8 encoded and read as one giant integer <b>m</b>, which must be smaller than <b>n</b>.
+      Anyone can encrypt with the public key: <b>c = mᵉ mod n</b>. Only the private key can reverse it:
+      <b>m = cᵈ mod n</b> — this works because e·d ≡ 1 (mod φ(n)), so the exponents cancel out.
+    </p>
+    <label class="tile-label" for="msgInput">Plaintext message</label>
+    <textarea id="msgInput" rows="3" placeholder="Type a short message… (a 64-bit key only fits ~7 bytes — the counter below shows the limit)" style="margin-top:6px"></textarea>
+    <div class="row">
+      <button id="btnEnc" class="btn primary" type="button" disabled>Encrypt →</button>
+      <button id="btnDec" class="btn" type="button" disabled>Decrypt ←</button>
+      <button id="btnSample" class="btn ghost" type="button">Sample message</button>
+      <span class="hint" id="capHint"></span>
+    </div>
+    <div class="errorbox" id="cipherError" hidden></div>
+    <div class="tiles" id="cipherTiles"></div>
+    <div id="decPanel" hidden style="margin-top:14px">
+      <span class="tile-label">Recovered plaintext (cᵈ mod n → UTF-8)</span>
+      <div class="recovered" id="decText"></div>
+      <div class="row" style="margin-top:8px"><span id="rtBadge"></span></div>
+    </div>
+  </section>
+
+  <!-- ============ 3. ATTACK ============ -->
+  <section class="card" id="attack">
+    <h2><span class="step-num">3</span> Attack: break this key</h2>
+    <p class="explain">
+      Pollard's rho walks a pseudo-random sequence modulo <b>n</b> and waits for two values to collide; a collision
+      reveals a shared divisor — a factor of <b>n</b>. It needs only about <b>√p</b> steps, so a 64-bit key dies in
+      milliseconds while a 1024-bit key would outlive the universe. Factor <b>n</b>, and the “public” key becomes the private key.
+    </p>
+    <div class="target" id="atkTarget">Generate a key first.</div>
+    <div class="row">
+      <button id="btnBreak" class="btn danger" type="button" disabled>💥 Break this key</button>
+      <button id="btnStop" class="btn" type="button" hidden>■ Stop</button>
+      <span class="chip" id="workerChip">worker: checking…</span>
+    </div>
+    <div class="atk-live" id="atkLive" hidden>
+      <div class="atk-grid">
+        <div><div class="atk-big time" id="atkTime">0.00 s</div><div class="tile-label">elapsed (limit 30 s)</div></div>
+        <div><div class="atk-big" id="atkIter">0</div><div class="tile-label">rho iterations</div></div>
+        <div><div class="atk-big" id="atkRate">–</div><div class="tile-label">iterations / sec</div></div>
+      </div>
+      <div class="bar" id="atkBarWrap" role="progressbar" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" aria-label="Attack time limit"><div class="bar-fill" id="atkBar"></div></div>
+      <div class="hint" style="margin-top:8px" id="atkMode">running…</div>
+    </div>
+    <div id="atkOutcome"></div>
+
+    <h3 class="sub">Attack log</h3>
+    <div class="table-wrap">
+      <table class="res">
+        <thead><tr><th>Key bits</th><th>Result</th><th>Time</th></tr></thead>
+        <tbody id="resBody"></tbody>
+      </table>
+    </div>
+    <div class="row"><button id="btnClearRes" class="btn ghost tiny" type="button">Clear log</button></div>
+    <div class="legend">
+      <span><span class="dot bad"></span>cracked (factor found)</span>
+      <span><span class="dot ok"></span>survived (hit the 30 s limit / stopped)</span>
+      <span class="hint">y-axis: log scale</span>
+    </div>
+    <div id="chart"></div>
+  </section>
+
+  <!-- ============ 4. SELF-TESTS ============ -->
+  <section class="card" id="tests">
+    <h2><span class="step-num">4</span> Self-tests</h2>
+    <p class="explain">
+      Four sanity checks prove the implementation behaves: encryption round-trips, a wrong key yields garbage,
+      oversized messages are rejected, and identical messages give identical ciphertexts. That last property is a real
+      weakness of textbook RSA — <b>it is exactly why production RSA uses randomized OAEP padding</b>.
+    </p>
+    <div class="row">
+      <button id="btnTests" class="btn primary" type="button">▶ Run tests</button>
+      <span class="hint" id="testsVerdict" role="status"></span>
+    </div>
+    <div id="testList"></div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    Pure HTML + CSS + JavaScript · all math with native BigInt · randomness from <code>crypto.getRandomValues</code> only · no crypto libraries.<br>
+    Educational toy — never ship textbook RSA. Real systems use padded schemes (OAEP/PSS) and ≥ 2048-bit keys.
+  </div>
+</footer>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+// ==========================================================================
+// RSA FROM SCRATCH — core math (pure, DOM-free; shared with the Web Worker)
+// ==========================================================================
+// @CORE-START
+'use strict';
+
+/* ---------- randomness (crypto.getRandomValues ONLY) ---------- */
+
+function randBytes(len){
+  const a = new Uint8Array(len);
+  crypto.getRandomValues(a);
+  return a;
+}
+
+// uniform BigInt in [0, bound)
+function randBelow(bound){
+  if (bound <= 0n) throw new Error('randBelow: bound must be positive');
+  if (bound === 1n) return 0n;
+  const bits = (bound - 1n).toString(2).length;
+  const nbytes = (bits + 7) >> 3;
+  const mask = (1n << BigInt(bits)) - 1n;
+  for(;;){
+    const a = randBytes(nbytes);
+    let v = 0n;
+    for (let i = 0; i < a.length; i++) v = (v << 8n) | BigInt(a[i]);
+    v &= mask;
+    if (v < bound) return v;
+  }
+}
+
+// uniform BigInt in [lo, hi)
+function randRange(lo, hi){
+  if (hi <= lo) throw new Error('randRange: empty range');
+  return lo + randBelow(hi - lo);
+}
+
+// uniform odd number in [2^(bits-1), 2^bits)  (top bit set → full-size)
+function randOdd(bits){
+  const a = randBytes((bits + 7) >> 3);
+  let v = 0n;
+  for (let i = 0; i < a.length; i++) v = (v << 8n) | BigInt(a[i]);
+  v &= (1n << BigInt(bits)) - 1n;       // keep exactly `bits` bits of entropy
+  v |= (1n << BigInt(bits - 1));        // force top bit  → n has full bit length
+  v |= 1n;                              // force odd
+  return v;
+}
+
+/* ---------- basic number theory ---------- */
+
+function bitLen(v){ return v <= 0n ? 0 : v.toString(2).length; }
+
+function gcd(a, b){
+  if (a < 0n) a = -a;
+  if (b < 0n) b = -b;
+  while (b !== 0n){ const t = a % b; a = b; b = t; }
+  return a;
+}
+
+// (base^exp) mod m — square-and-multiply
+function modPow(base, exp, m){
+  if (m === 1n) return 0n;
+  let r = 1n;
+  base %= m;
+  if (base < 0n) base += m;
+  while (exp > 0n){
+    if (exp & 1n) r = (r * base) % m;
+    base = (base * base) % m;
+    exp >>= 1n;
+  }
+  return r;
+}
+
+// extended Euclid: returns [g, x, y] with a·x + b·y = g
+function egcd(a, b){
+  let old_r = a, r = b, old_s = 1n, s = 0n, old_t = 0n, t = 1n;
+  while (r !== 0n){
+    const q = old_r / r;
+    let tmp = old_r - q * r; old_r = r; r = tmp;
+    tmp = old_s - q * s; old_s = s; s = tmp;
+    tmp = old_t - q * t; old_t = t; t = tmp;
+  }
+  return [old_r, old_s, old_t];
+}
+
+// modular inverse via extended Euclid; null when not invertible
+function modInv(a, m){
+  const [g, x] = egcd(((a % m) + m) % m, m);
+  if (g !== 1n) return null;
+  return ((x % m) + m) % m;
+}
+
+/* ---------- primes: small-prime pre-filter + Miller–Rabin (40 rounds) ---------- */
+
+let _spCache = null;
+function smallPrimes(){
+  if (_spCache) return _spCache;
+  const limit = 2000, sieve = new Uint8Array(limit + 1), out = [];
+  for (let i = 2; i <= limit; i++){
+    if (!sieve[i]){
+      out.push(BigInt(i));
+      if (i * i <= limit) for (let j = i * i; j <= limit; j += i) sieve[j] = 1;
+    }
+  }
+  _spCache = out;
+  return out;
+}
+
+// Miller–Rabin with `rounds` random bases from crypto.getRandomValues
+function millerRabin(n, rounds){
+  if (n < 2n) return false;
+  if (n === 2n || n === 3n) return true;
+  if ((n & 1n) === 0n) return false;
+  let d = n - 1n, s = 0n;
+  while ((d & 1n) === 0n){ d >>= 1n; s++; }
+  for (let r = 0; r < rounds; r++){
+    const a = randRange(2n, n - 1n);           // base in [2, n-2]
+    let x = modPow(a, d, n);
+    if (x === 1n || x === n - 1n) continue;
+    let witnessed = false;
+    for (let i = 1n; i < s; i++){
+      x = (x * x) % n;
+      if (x === n - 1n){ witnessed = true; break; }
+    }
+    if (!witnessed) return false;
+  }
+  return true;
+}
+
+function isProbablePrime(n, rounds){
+  if (n < 2n) return false;
+  const sp = smallPrimes();
+  for (let i = 0; i < sp.length; i++){
+    if (n === sp[i]) return true;
+    if (n % sp[i] === 0n) return false;
+  }
+  return millerRabin(n, rounds === undefined ? 40 : rounds);
+}
+
+// random prime with exactly `bits` bits
+function randomPrime(bits){
+  const sp = smallPrimes();
+  for(;;){
+    const c = randOdd(bits);
+    let divisible = false;
+    for (let i = 0; i < sp.length; i++){
+      if (c === sp[i]) break;
+      if (c % sp[i] === 0n){ divisible = true; break; }
+    }
+    if (divisible) continue;                    // pre-filtered — cheap reject
+    if (millerRabin(c, 40)) return c;           // 40 rounds, random bases
+  }
+}
+
+/* ---------- RSA key pair ---------- */
+
+function generateKeyPair(bits){
+  const e = bits < 48 ? 17n : 65537n;           // 17 for tiny keys, else 65537
+  const half = bits >> 1;
+  for(;;){
+    const p = randomPrime(half);
+    const q = randomPrime(half);
+    if (p === q) continue;
+    const n = p * q;
+    if (bitLen(n) !== bits) continue;           // insist on a full-size modulus
+    const phi = (p - 1n) * (q - 1n);
+    if (gcd(e, phi) !== 1n) continue;           // e must be invertible mod φ
+    const d = modInv(e, phi);
+    if (d === null) continue;
+    return { p, q, n, phi, e, d, bits };
+  }
+}
+
+/* ---------- message <-> BigInt (UTF-8) ---------- */
+
+function bytesToBigInt(bytes){
+  let m = 0n;
+  for (let i = 0; i < bytes.length; i++) m = (m << 8n) | BigInt(bytes[i]);
+  return m;
+}
+
+function bigIntToBytes(m){
+  if (m < 0n) throw new Error('negative integer');
+  if (m === 0n) return new Uint8Array(0);
+  let hex = m.toString(16);
+  if (hex.length & 1) hex = '0' + hex;
+  const out = new Uint8Array(hex.length >> 1);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i << 1, 2), 16);
+  return out;
+}
+
+function textToM(str){
+  return bytesToBigInt(new TextEncoder().encode(str));
+}
+
+function mToText(m){
+  return new TextDecoder('utf-8').decode(bigIntToBytes(m));
+}
+
+// bytes guaranteed to fit: any k-byte value < 2^(8k) ≤ n when 8k ≤ bitLen(n)-1
+function maxMsgBytes(n){
+  return Math.floor((bitLen(n) - 1) / 8);
+}
+
+/* ---------- encrypt / decrypt ---------- */
+
+function encryptBigInt(m, n, e){
+  if (typeof m !== 'bigint') throw new Error('message must be a BigInt');
+  if (m < 0n) throw new Error('message integer must be non-negative');
+  if (m >= n) throw new Error(
+    'Message too long — m must be smaller than n (m ≥ n rejected). ' +
+    'Your message is ' + bigIntToBytes(m).length + ' byte(s); this ' + bitLen(n) +
+    '-bit modulus fits at most ' + maxMsgBytes(n) + ' byte(s). Generate a larger key or shorten the message.'
+  );
+  return modPow(m, e, n);
+}
+
+function decryptBigInt(c, n, d){
+  return modPow(c, d, n);
+}
+
+/* ---------- the attack: Pollard's rho (Brent variant), as a steppable generator ---------- */
+
+// Single rho sequence. Yields {iterations, elapsedMs} for progress;
+// returns {factor} on success or {reason:'timeout'} when limitMs is exceeded.
+function* attackFactor(n, limitMs, startTime, reportMs){
+  if (n <= 3n) return { reason: 'too-small', iterations: 0n, elapsedMs: Date.now() - startTime };
+  if ((n & 1n) === 0n) return { factor: 2n, iterations: 0n, elapsedMs: Date.now() - startTime };
+
+  let iterations = 0n;
+  let lastReport = startTime;
+  const M = 256n;                                 // gcd batching size (Brent)
+
+  for(;;){                                        // restart with fresh random c on bad luck
+    let y = randRange(1n, n);
+    let c = randRange(1n, n);
+    let g = 1n, r = 1n, q = 1n, x = 0n, ys = 0n;
+
+    while (g === 1n){
+      x = y;
+      for (let i = 0n; i < r; i++){
+        y = (y * y + c) % n;
+        iterations++;
+        if ((iterations & 255n) === 0n){          // checkpoint inside stage-advance too,
+          const now = Date.now();                 // so huge stages can't overshoot the limit
+          if (now - startTime >= limitMs)
+            return { reason: 'timeout', iterations, elapsedMs: now - startTime };
+          if (now - lastReport >= reportMs){
+            lastReport = now;
+            yield { iterations, elapsedMs: now - startTime };
+          }
+        }
+      }
+      let k = 0n;
+      while (k < r && g === 1n){
+        ys = y;
+        const lim = (r - k) < M ? (r - k) : M;
+        for (let i = 0n; i < lim; i++){
+          y = (y * y + c) % n;
+          const diff = x > y ? x - y : y - x;
+          q = (q * diff) % n;
+          iterations++;
+          if ((iterations & 255n) === 0n){        // checkpoint: time limit + progress
+            const now = Date.now();
+            if (now - startTime >= limitMs)
+              return { reason: 'timeout', iterations, elapsedMs: now - startTime };
+            if (now - lastReport >= reportMs){
+              lastReport = now;
+              yield { iterations, elapsedMs: now - startTime };
+            }
+          }
+        }
+        g = gcd(q, n);
+        k += lim;
+      }
+      r <<= 1n;
+    }
+
+    if (g === n){                                 // batch collided trivially → rewind
+      g = 1n;
+      let guard = 0n;
+      while (g === 1n && guard < (M << 2n)){
+        ys = (ys * ys + c) % n;
+        const diff = x > ys ? x - ys : ys - x;
+        g = gcd(diff, n);
+        iterations++;
+        guard++;
+      }
+    }
+    if (g > 1n && g < n)
+      return { factor: g, iterations, elapsedMs: Date.now() - startTime };
+    // g === n again → this polynomial constant was unlucky; try a fresh one
+  }
+}
+
+// How many rho sequences to interleave. On a single thread, interleaving K
+// sequences gives each only 1/K of the throughput while the expected minimum
+// of K collision times shrinks just by √K — a net √K *slowdown*. One honest
+// sequence at full speed is optimal here (E[steps] ≈ 1.25·√p).
+function pickK(bits){
+  return 1;
+}
+
+// Runs K independent rho sequences round-robin; first factor found wins.
+function* attackFactorMulti(n, limitMs, startTime, upReportMs, k){
+  const gens = [], lastIters = [], done = [];
+  for (let i = 0; i < k; i++){
+    gens.push(attackFactor(n, limitMs, startTime, 2));
+    lastIters.push(0n);
+    done.push(false);
+  }
+  let alive = k, total = 0n, lastUp = startTime;
+
+  function killAll(){
+    for (let j = 0; j < k; j++){
+      if (!done[j]){ done[j] = true; try { gens[j].return(); } catch(err){ /* ignore */ } }
+    }
+  }
+
+  while (alive > 0){
+    for (let i = 0; i < k; i++){
+      if (done[i]) continue;
+      const st = gens[i].next();
+      if (st.done){
+        done[i] = true; alive--;
+        const v = st.value || {};
+        if (v.iterations !== undefined){ total += v.iterations - lastIters[i]; lastIters[i] = v.iterations; }
+        if (v.factor){ killAll(); return { factor: v.factor, iterations: total, elapsedMs: Date.now() - startTime }; }
+        if (v.reason === 'timeout'){ killAll(); return { reason: 'timeout', iterations: total, elapsedMs: Date.now() - startTime }; }
+      } else {
+        const p = st.value || {};
+        if (p.iterations !== undefined){ total += p.iterations - lastIters[i]; lastIters[i] = p.iterations; }
+        const now = Date.now();
+        if (now - startTime >= limitMs){ killAll(); return { reason: 'timeout', iterations: total, elapsedMs: now - startTime }; }
+        if (now - lastUp >= upReportMs){ lastUp = now; yield { iterations: total, elapsedMs: now - startTime }; }
+      }
+    }
+  }
+  return { reason: 'timeout', iterations: total, elapsedMs: Date.now() - startTime };
+}
+
+/* ---------- worker entry point (stringified into the Blob worker) ---------- */
+
+function workerMain(){
+  self.postMessage({ type: 'hello' });
+  self.onmessage = function(ev){
+    const data = ev.data || {};
+    if (data.cmd !== 'run') return;
+    let n;
+    try { n = BigInt(data.n); }
+    catch(err){ self.postMessage({ type: 'error', message: 'invalid modulus' }); return; }
+    const limitMs = data.limitMs || 30000;
+    const startTime = data.startTime || Date.now();
+    try {
+      const k = pickK(bitLen(n));
+      const gen = attackFactorMulti(n, limitMs, startTime, 60, k);
+      let lastPost = 0, step;
+      while (true){
+        step = gen.next();
+        if (step.done) break;
+        const now = Date.now();
+        if (now - lastPost >= 90){
+          lastPost = now;
+          self.postMessage({ type: 'progress', iterations: String(step.value.iterations), elapsedMs: step.value.elapsedMs, k: k });
+        }
+      }
+      const v = step.value || { reason: 'unknown' };
+      if (v.factor){
+        self.postMessage({ type: 'result', p: String(v.factor), iterations: String(v.iterations || 0n), elapsedMs: v.elapsedMs || (Date.now() - startTime), k: k });
+      } else {
+        self.postMessage({ type: 'failed', reason: v.reason || 'unknown', iterations: String(v.iterations || 0n), elapsedMs: v.elapsedMs || (Date.now() - startTime), k: k });
+      }
+    } catch(err){
+      self.postMessage({ type: 'error', message: String((err && err.message) || err) });
+    }
+  };
+}
+
+function buildWorkerSource(){
+  return [randBytes, randBelow, randRange, bitLen, gcd, pickK, attackFactor, attackFactorMulti, workerMain]
+    .map(function(f){ return f.toString(); })
+    .join('\n\n') + '\nworkerMain();\n';
+}
+// @CORE-END
+
+// ==========================================================================
+// UI layer
+// ==========================================================================
+(function(){
+
+const $ = (s) => document.querySelector(s);
+const frame = (ms) => new Promise((r) => setTimeout(r, ms));
+const LIMIT_MS = 30000;
+const SIZES = [32, 48, 64, 80, 96, 512, 1024];
+const LS_KEY = 'rsa_scratch_attack_log_v1';
+
+const state = {
+  bits: 64,
+  key: null,          // {p,q,n,phi,e,d,bits}
+  m: null, c: null,   // current message int / ciphertext
+  workerOK: null,     // probe result
+  results: loadResults(),
+};
+
+const ATK = {
+  running: false, stopped: false, fallback: false,
+  worker: null, gen: null, blobUrl: null,
+  startMs: 0, timerId: null, watchdog: null,
+  iters: 0n,
+};
+
+/* ---------- small helpers ---------- */
+
+function fmtMs(ms){
+  if (ms === null || ms === undefined) return '—';
+  if (ms < 1) return '<1 ms';
+  if (ms < 1000) return (ms < 10 ? ms.toFixed(1) : Math.round(ms)) + ' ms';
+  return (ms / 1000).toFixed(ms < 10000 ? 2 : 1) + ' s';
+}
+
+function fmtInt(v){ // BigInt or Number with thin-space grouping
+  const s = String(v);
+  return s.replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009');
+}
+
+function fmtBigIters(v){
+  if (v < 1000000n) return fmtInt(v);
+  if (v < 1000000000n) return (Number(v) / 1e6).toFixed(1) + ' M';
+  return (Number(v) / 1e9).toFixed(2) + ' B';
+}
+
+function shortNum(v, head, tail){
+  head = head || 12; tail = tail || 10;
+  const s = String(v);
+  return s.length <= head + tail + 1 ? s : s.slice(0, head) + '…' + s.slice(-tail);
+}
+
+let toastTimer = null;
+function toast(msg){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1900);
+}
+
+async function copyText(text){
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch(e){ /* fall through */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch(e){ return false; }
+}
+
+/* ---------- number tile ---------- */
+
+function tile(label, value, opts){
+  opts = opts || {};
+  const s = (typeof value === 'string') ? value : value.toString();
+  const chip = opts.chip !== undefined ? opts.chip : (typeof value === 'bigint' ? bitLen(value) + ' bits' : null);
+  const long = s.length > 72;
+  const el = document.createElement('div');
+  el.className = 'tile';
+  el.innerHTML =
+    '<div class="tile-top">' +
+      '<span class="tile-label"></span>' +
+      (chip ? '<span class="chip"></span>' : '') +
+      '<span class="tile-actions">' +
+        '<button class="btn tiny copy" type="button">copy</button>' +
+        (long ? '<button class="btn tiny expand" type="button">show all</button>' : '') +
+      '</span>' +
+    '</div>' +
+    '<div class="num' + (long ? ' clamped' : '') + '"></div>';
+  el.querySelector('.tile-label').textContent = label;
+  if (chip) el.querySelector('.chip').textContent = chip;
+  el.querySelector('.num').textContent = s;
+  el.querySelector('.copy').addEventListener('click', async function(ev){
+    const ok = await copyText(s);
+    toast(ok ? 'Copied ' + label : 'Copy blocked by the browser — text is selectable');
+    if (ok){
+      ev.target.textContent = 'copied ✓';
+      setTimeout(() => { ev.target.textContent = 'copy'; }, 1200);
+    }
+  });
+  const eb = el.querySelector('.expand');
+  if (eb){
+    const numEl = el.querySelector('.num');
+    eb.addEventListener('click', function(){
+      const clamped = numEl.classList.toggle('clamped');
+      eb.textContent = clamped ? 'show all' : 'collapse';
+    });
+  }
+  return el;
+}
+
+/* ---------- results log (localStorage) ---------- */
+
+function loadResults(){
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr.filter((r) => r && typeof r.bits === 'number') : [];
+  } catch(e){ return []; }
+}
+
+function saveResults(){
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state.results.slice(-60))); } catch(e){ /* storage disabled */ }
+}
+
+function renderTable(){
+  const body = $('#resBody');
+  body.innerHTML = '';
+  if (!state.results.length){
+    body.innerHTML = '<tr><td colspan="3" class="empty">No attacks yet — generate a key and hit “Break this key”.</td></tr>';
+    return;
+  }
+  const rows = state.results.slice().reverse(); // newest first
+  for (const r of rows){
+    const tr = document.createElement('tr');
+    const tdB = document.createElement('td'); tdB.textContent = r.bits + '-bit';
+    const tdR = document.createElement('td');
+    const b = document.createElement('span');
+    if (r.cracked){ b.className = 'badge cracked'; b.textContent = 'CRACKED'; }
+    else {
+      b.className = 'badge survived';
+      b.textContent = r.reason === 'stopped' ? 'SURVIVED · stopped' : 'SURVIVED · 30 s limit';
+    }
+    tdR.appendChild(b);
+    const tdT = document.createElement('td'); tdT.textContent = fmtMs(r.ms);
+    tr.append(tdB, tdR, tdT);
+    tr.title = r.iterations !== undefined ? fmtInt(r.iterations) + ' rho iterations' : '';
+    body.appendChild(tr);
+  }
+}
+
+/* ---------- chart (SVG, log-time vs bits) ---------- */
+
+function renderChart(){
+  const el = $('#chart');
+  const R = state.results;
+  if (!R.length){
+    el.innerHTML = '<div class="empty">Attack-time chart appears here after your first break attempt.</div>';
+    return;
+  }
+  const W = 680, H = 300, L = 56, Rt = 16, T = 20, B = 42;
+  const xmax = 1088, tmin = -1, tmax = Math.log10(60000);
+  const X = (b) => L + (b / xmax) * (W - L - Rt);
+  const Y = (ms) => {
+    const t = Math.log10(Math.max(ms, 0.1));
+    const tc = Math.min(Math.max(t, tmin), tmax);
+    return H - B - ((tc - tmin) / (tmax - tmin)) * (H - T - B);
+  };
+  const F = "'JetBrains Mono',monospace";
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Attack time versus key size">';
+  // horizontal grid + y labels
+  const yTicks = [[1, '1 ms'], [10, '10 ms'], [100, '100 ms'], [1000, '1 s'], [10000, '10 s'], [30000, '30 s']];
+  for (const [ms, lab] of yTicks){
+    const y = Y(ms);
+    s += '<line x1="' + L + '" y1="' + y + '" x2="' + (W - Rt) + '" y2="' + y + '" stroke="#1e2735" stroke-width="1"/>';
+    s += '<text x="' + (L - 8) + '" y="' + (y + 3.5) + '" text-anchor="end" fill="#93a1b3" font-size="10" font-family="' + F + '">' + lab + '</text>';
+  }
+  // 30 s limit line
+  const yl = Y(30000);
+  s += '<line x1="' + L + '" y1="' + yl + '" x2="' + (W - Rt) + '" y2="' + yl + '" stroke="#ff6b5e" stroke-opacity=".55" stroke-dasharray="5 4" stroke-width="1.4"/>';
+  s += '<text x="' + (W - Rt) + '" y="' + (yl - 6) + '" text-anchor="end" fill="#ff9d93" font-size="10" font-family="' + F + '">time limit</text>';
+  // axes
+  s += '<line x1="' + L + '" y1="' + T + '" x2="' + L + '" y2="' + (H - B) + '" stroke="#2b3849"/>';
+  s += '<line x1="' + L + '" y1="' + (H - B) + '" x2="' + (W - Rt) + '" y2="' + (H - B) + '" stroke="#2b3849"/>';
+  // x ticks
+  for (const b of [32, 64, 96, 256, 512, 768, 1024]){
+    const x = X(b);
+    s += '<line x1="' + x + '" y1="' + (H - B) + '" x2="' + x + '" y2="' + (H - B + 5) + '" stroke="#2b3849"/>';
+    s += '<text x="' + x + '" y="' + (H - B + 18) + '" text-anchor="middle" fill="#93a1b3" font-size="10" font-family="' + F + '">' + b + '</text>';
+  }
+  s += '<text x="' + ((L + W - Rt) / 2) + '" y="' + (H - 6) + '" text-anchor="middle" fill="#61708a" font-size="10.5" font-family="' + F + '">key size (bits)</text>';
+  // points (jitter duplicates sideways)
+  const byBits = {};
+  for (const r of R) (byBits[r.bits] = byBits[r.bits] || []).push(r);
+  for (const bits of Object.keys(byBits)){
+    const arr = byBits[bits];
+    arr.forEach((r, i) => {
+      const x = X(+bits) + (i - (arr.length - 1) / 2) * 8;
+      if (r.cracked){
+        const y = Y(Math.max(r.ms, 1));
+        s += '<line x1="' + x + '" y1="' + (H - B) + '" x2="' + x + '" y2="' + y + '" stroke="#ff6b5e" stroke-opacity=".3" stroke-width="1.4"/>';
+        s += '<circle cx="' + x + '" cy="' + y + '" r="4.6" fill="#ff6b5e" stroke="#0a0d14" stroke-width="1"><title>' + bits + '-bit · cracked in ' + fmtMs(r.ms) + '</title></circle>';
+      } else {
+        const y = yl - 12;
+        s += '<circle cx="' + x + '" cy="' + y + '" r="4.6" fill="none" stroke="#3ddc84" stroke-width="2"><title>' + bits + '-bit · survived (' + (r.reason || 'timeout') + ')</title></circle>';
+      }
+    });
+  }
+  s += '</svg>';
+  el.innerHTML = s;
+}
+
+/* ---------- 1. key generation UI ---------- */
+
+function selectSize(bits){
+  state.bits = bits;
+  document.querySelectorAll('#sizeBtns .pill').forEach((p) => {
+    p.classList.toggle('active', +p.dataset.bits === bits);
+    p.setAttribute('aria-pressed', String(+p.dataset.bits === bits));
+  });
+  $('#eHint').textContent = bits < 48
+    ? 'e = 17 for keys under 48 bits · primes: Miller–Rabin, 40 random rounds + small-prime pre-filter'
+    : 'e = 65537 · primes: Miller–Rabin, 40 random rounds + small-prime pre-filter';
+}
+
+let generating = false;
+
+async function generateKey(silent){
+  if (generating || ATK.running) return;  // re-entrancy guard + no regen mid-attack
+  generating = true;
+  const btn = $('#btnGen'), st = $('#genStatus');
+  btn.disabled = true;
+  st.className = 'status';
+  st.textContent = 'Generating ' + state.bits + '-bit key (searching for two ' + (state.bits >> 1) + '-bit primes)…';
+  await frame(60); // let the browser paint the busy state
+  try {
+    const t0 = performance.now();
+    const key = generateKeyPair(state.bits);
+    const t1 = performance.now();
+    state.key = key;
+    state.m = null; state.c = null;
+    renderKey(key, t1 - t0);
+    st.className = 'status okc';
+    st.textContent = '✓ ' + key.bits + '-bit key generated in ' + fmtMs(t1 - t0);
+    // reset downstream panels
+    $('#cipherTiles').innerHTML = '';
+    $('#decPanel').hidden = true;
+    $('#cipherError').hidden = true;
+    $('#btnEnc').disabled = false;
+    $('#btnDec').disabled = true;
+    $('#btnBreak').disabled = false;
+    $('#atkOutcome').innerHTML = '';
+    updateTarget();
+    updateCapHint();
+  } catch(err){
+    st.className = 'status err';
+    st.textContent = 'Key generation failed: ' + err.message;
+  } finally {
+    btn.disabled = false;
+    generating = false;
+  }
+}
+
+function renderKey(key, ms){
+  const grid = $('#keyGrid');
+  grid.innerHTML = '';
+  grid.append(
+    tile('prime p  (secret)', key.p, { chip: bitLen(key.p) + ' bits' }),
+    tile('prime q  (secret)', key.q, { chip: bitLen(key.q) + ' bits' }),
+    tile('modulus n = p·q  (public)', key.n, { chip: bitLen(key.n) + ' bits' }),
+    tile('φ(n) = (p−1)(q−1)  (secret)', key.phi, { chip: bitLen(key.phi) + ' bits' }),
+    tile('public exponent e', key.e, { chip: 'public' }),
+    tile('private exponent d  (secret)', key.d, { chip: bitLen(key.d) + ' bits' }),
+  );
+  const meta = $('#keyMeta');
+  meta.innerHTML = '';
+  const chips = [
+    '⏱ ' + fmtMs(ms) + ' to generate',
+    'public key = (n, e)',
+    'private key = (n, d)',
+    'e·d mod φ(n) = 1 ✓',
+    'messages up to ' + maxMsgBytes(key.n) + ' bytes fit in this n',
+  ];
+  for (const c of chips){
+    const sp = document.createElement('span');
+    sp.className = 'chip' + (c.startsWith('⏱') ? ' green' : '');
+    sp.textContent = c;
+    meta.appendChild(sp);
+  }
+}
+
+/* ---------- 2. encrypt / decrypt UI ---------- */
+
+function updateCapHint(){
+  const el = $('#capHint');
+  if (!state.key){ el.textContent = ''; return; }
+  const bytes = new TextEncoder().encode($('#msgInput').value).length;
+  const cap = maxMsgBytes(state.key.n);
+  el.textContent = 'message: ' + bytes + ' byte(s) · this key fits ≤ ' + cap + ' byte(s)';
+  el.style.color = bytes > cap ? 'var(--bad)' : '';
+}
+
+function showCipherError(msg){
+  const el = $('#cipherError');
+  el.textContent = msg;
+  el.hidden = false;
+}
+
+function encryptNow(){
+  if (!state.key || ATK.running) return;
+  $('#cipherError').hidden = true;
+  const txt = $('#msgInput').value;
+  if (!txt.length){ showCipherError('Message is empty — type something to encrypt.'); return; }
+  const m = textToM(txt);
+  try {
+    const c = encryptBigInt(m, state.key.n, state.key.e);
+    state.m = m; state.c = c;
+    const tilesEl = $('#cipherTiles');
+    tilesEl.innerHTML = '';
+    tilesEl.append(
+      tile('message as integer m  (UTF-8 → BigInt)', m, { chip: new TextEncoder().encode(txt).length + ' bytes' }),
+      tile('ciphertext c = mᵉ mod n  (public)', c, { chip: bitLen(c) + ' bits' }),
+    );
+    $('#decPanel').hidden = true;
+    $('#btnDec').disabled = false;
+    $('#atkOutcome').innerHTML = '';
+  } catch(err){
+    state.m = null; state.c = null;
+    $('#btnDec').disabled = true;
+    showCipherError(err.message);
+  }
+}
+
+function decryptNow(){
+  if (!state.key || state.c === null) return;
+  const m2 = decryptBigInt(state.c, state.key.n, state.key.d);
+  const out = mToText(m2);
+  $('#decPanel').hidden = false;
+  $('#decText').textContent = out.length ? out : '(empty)';
+  const badge = $('#rtBadge');
+  const ok = (m2 === state.m) && out === $('#msgInput').value;
+  badge.innerHTML = '';
+  const b = document.createElement('span');
+  b.className = 'badge ' + (ok ? 'pass' : 'fail');
+  b.textContent = ok ? '✓ ROUND-TRIP OK — cᵈ mod n recovered m exactly' : '✗ MISMATCH — recovered integer differs from m';
+  badge.appendChild(b);
+}
+
+/* ---------- 3. attack UI ---------- */
+
+function updateTarget(){
+  const el = $('#atkTarget');
+  if (!state.key){ el.textContent = 'Generate a key first.'; return; }
+  el.textContent = 'Target: ' + state.key.bits + '-bit modulus · n = ' + shortNum(state.key.n, 16, 12) + '  (p and q are secret — the attack only gets n and e)';
+}
+
+function setIter(v){
+  ATK.iters = v;
+  $('#atkIter').textContent = fmtBigIters(v);
+  const el = Date.now() - ATK.startMs;
+  if (el > 200 && v > 0n){
+    const rate = Number(v) * 1000 / el;
+    $('#atkRate').textContent = rate >= 1e6 ? (rate / 1e6).toFixed(2) + ' M' : fmtInt(Math.round(rate));
+  }
+}
+
+function chipUpdate(){
+  const el = $('#workerChip');
+  if (state.workerOK === null){ el.textContent = 'worker: checking…'; return; }
+  el.textContent = state.workerOK ? 'worker: Web Worker ready' : 'worker: unavailable → time-sliced main thread';
+}
+
+function createWorker(){
+  if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) return null;
+  try {
+    const src = buildWorkerSource();
+    if (ATK.blobUrl){ try { URL.revokeObjectURL(ATK.blobUrl); } catch(e){} }
+    ATK.blobUrl = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    return new Worker(ATK.blobUrl);
+  } catch(e){ return null; }
+}
+
+function probeWorker(){
+  return new Promise((resolve) => {
+    const w = createWorker();
+    if (!w){ resolve(false); return; }
+    const to = setTimeout(() => { try { w.terminate(); } catch(e){} resolve(false); }, 1500);
+    w.onerror = () => { clearTimeout(to); try { w.terminate(); } catch(e){} resolve(false); };
+    w.onmessage = (ev) => {
+      if (ev.data && ev.data.type === 'hello'){
+        clearTimeout(to);
+        try { w.terminate(); } catch(e){}
+        resolve(true);
+      }
+    };
+  });
+}
+
+function startAttack(){
+  if (!state.key || ATK.running) return;
+  ATK.running = true; ATK.stopped = false; ATK.fallback = false;
+  ATK.startMs = Date.now(); ATK.iters = 0n;
+  $('#btnBreak').disabled = true;
+  $('#btnGen').disabled = true;           // no key swap mid-attack
+  $('#btnEnc').disabled = true;
+  $('#btnStop').hidden = false;
+  $('#atkBar').style.width = '0%';
+  $('#atkBarWrap').setAttribute('aria-valuenow', '0');
+  $('#atkLive').hidden = false;
+  $('#atkOutcome').innerHTML = '';
+  $('#atkTime').textContent = '0.00 s';
+  $('#atkRate').textContent = '–';
+  setIter(0n);
+  $('#atkMode').textContent = 'starting…';
+  ATK.timerId = setInterval(() => {
+    const el = Date.now() - ATK.startMs;
+    $('#atkTime').textContent = (el / 1000).toFixed(2) + ' s';
+    $('#atkBar').style.width = Math.min(100, el / (LIMIT_MS / 100)) + '%';
+    $('#atkBarWrap').setAttribute('aria-valuenow', String(Math.min(30, Math.floor(el / 1000))));
+  }, 100);
+  ATK.watchdog = setTimeout(() => {
+    finishAttack({ reason: 'timeout', iterations: ATK.iters, elapsedMs: LIMIT_MS });
+  }, LIMIT_MS + 2500);
+
+  if (state.workerOK) startWorkerAttack();
+  else startFallbackAttack();
+}
+
+function startWorkerAttack(){
+  const w = createWorker();
+  if (!w){ state.workerOK = false; chipUpdate(); startFallbackAttack(); return; }
+  ATK.worker = w;
+  let greeted = false;
+  const helloTo = setTimeout(() => {
+    if (!greeted && ATK.running){
+      try { w.terminate(); } catch(e){}
+      state.workerOK = false; chipUpdate();
+      if (ATK.running && !ATK.stopped){ ATK.worker = null; startFallbackAttack(); }
+    }
+  }, 1500);
+  w.onmessage = (ev) => {
+    const d = ev.data || {};
+    if (d.type === 'hello'){
+      greeted = true;
+      clearTimeout(helloTo);
+      $('#atkMode').textContent = 'running in: Web Worker · Pollard rho (Brent variant, batched gcd)';
+      w.postMessage({ cmd: 'run', n: String(state.key.n), limitMs: LIMIT_MS, startTime: ATK.startMs });
+      return;
+    }
+    if (!ATK.running) return;
+    if (d.type === 'progress'){ setIter(BigInt(d.iterations)); return; }
+    if (d.type === 'result'){ clearTimeout(helloTo); finishAttack({ factor: BigInt(d.p), iterations: BigInt(d.iterations), elapsedMs: d.elapsedMs }); return; }
+    if (d.type === 'failed'){
+      clearTimeout(helloTo);
+      finishAttack({ reason: d.reason, iterations: BigInt(d.iterations || '0'), elapsedMs: d.elapsedMs });
+      return;
+    }
+    if (d.type === 'error'){
+      // the worker itself broke (not the key) → retry on the main thread
+      clearTimeout(helloTo);
+      try { w.terminate(); } catch(e){}
+      ATK.worker = null;
+      state.workerOK = false; chipUpdate();
+      if (ATK.running && !ATK.stopped) startFallbackAttack();
+      return;
+    }
+  };
+  w.onerror = () => {
+    clearTimeout(helloTo);
+    if (!ATK.running) return;
+    try { w.terminate(); } catch(e){}
+    ATK.worker = null;
+    if (!ATK.stopped){                       // worker broke → keep attacking on the main thread
+      state.workerOK = false; chipUpdate();
+      startFallbackAttack();
+    }
+  };
+}
+
+function startFallbackAttack(){
+  ATK.fallback = true;
+  $('#atkMode').textContent = 'running in: main thread, time-sliced (workers unavailable here) · Pollard rho (Brent variant, batched gcd)';
+  const n = state.key.n;
+  const gen = attackFactorMulti(n, LIMIT_MS, ATK.startMs, 10, pickK(bitLen(n)));
+  ATK.gen = gen;
+  function slice(){
+    if (!ATK.running) return;
+    try {
+      const t0 = performance.now();
+      let step;
+      while (performance.now() - t0 < 12){
+        step = gen.next();
+        if (step.done){
+          finishAttack(step.value || { reason: 'unknown', iterations: ATK.iters, elapsedMs: Date.now() - ATK.startMs });
+          return;
+        }
+        if (step.value) setIter(step.value.iterations);
+      }
+      setTimeout(slice, 0);
+    } catch(err){
+      finishAttack({ reason: 'internal error: ' + err.message, iterations: ATK.iters, elapsedMs: Date.now() - ATK.startMs });
+    }
+  }
+  setTimeout(slice, 0);
+}
+
+function stopAttack(){
+  if (!ATK.running) return;
+  ATK.stopped = true;
+  finishAttack({ reason: 'stopped', iterations: ATK.iters, elapsedMs: Date.now() - ATK.startMs });
+}
+
+function finishAttack(res){
+  if (!ATK.running) return;           // guard against double-finish
+  ATK.running = false;
+  clearInterval(ATK.timerId);
+  clearTimeout(ATK.watchdog);
+  if (ATK.worker){ try { ATK.worker.terminate(); } catch(e){} ATK.worker = null; }
+  if (ATK.gen){ try { ATK.gen.return(); } catch(e){} ATK.gen = null; }
+  $('#btnStop').hidden = true;
+  $('#btnBreak').disabled = !state.key;
+  $('#btnGen').disabled = false;
+  $('#btnEnc').disabled = !state.key;
+
+  const elapsed = (res.elapsedMs === undefined || res.elapsedMs === null) ? Date.now() - ATK.startMs : res.elapsedMs;
+  const iters = res.iterations !== undefined ? res.iterations : ATK.iters;
+  $('#atkTime').textContent = (elapsed / 1000).toFixed(2) + ' s';
+  $('#atkBar').style.width = Math.min(100, elapsed / (LIMIT_MS / 100)) + '%';
+  setIter(iters);
+  $('#atkRate').textContent = elapsed > 0 && iters > 0n ? fmtBigIters(BigInt(Math.round(Number(iters) * 1000 / Math.max(elapsed, 1)))) + '/s avg' : '–';
+
+  const cracked = !!res.factor;
+  state.results.push({
+    bits: state.key.bits,
+    cracked: cracked,
+    ms: Math.round(elapsed),
+    reason: cracked ? undefined : (res.reason || 'timeout'),
+    iterations: Number(iters),
+  });
+  try {
+    if (cracked) renderCracked(res, elapsed, iters);
+    else renderSurvived(res.reason || 'timeout', elapsed, iters);
+  } catch(err){
+    $('#atkOutcome').innerHTML = '';
+    const box = document.createElement('div');
+    box.className = 'outcome ' + (cracked ? 'cracked' : 'survived');
+    const head = document.createElement('div');
+    head.className = 'outcome-head';
+    head.textContent = cracked
+      ? '💥 Key broken in ' + fmtMs(elapsed) + ' (details could not be rendered: ' + err.message + ')'
+      : '🛡 Key held for ' + fmtMs(elapsed) + ' (' + (res.reason || 'timeout') + ')';
+    box.appendChild(head);
+    $('#atkOutcome').appendChild(box);
+  }
+  saveResults();
+  renderTable();
+  renderChart();
+}
+
+function renderCracked(res, elapsed, iters){
+  const key = state.key;
+  let p = res.factor, q = key.n / p;
+  if (p * q !== key.n || p < 2n || q < 2n || !isProbablePrime(p) || !isProbablePrime(q)){
+    $('#atkOutcome').innerHTML = '<div class="outcome survived"><div class="outcome-head">⚠ factor found but verification failed (this should never happen)</div></div>';
+    return;
+  }
+  if (p > q){ const t = p; p = q; q = t; }
+  const phi = (p - 1n) * (q - 1n);
+  const d = modInv(key.e, phi);
+  const out = document.createElement('div');
+  out.className = 'outcome cracked';
+
+  const head = document.createElement('div');
+  head.className = 'outcome-head';
+  head.textContent = '💥 Key broken in ' + fmtMs(elapsed) + ' — ' + fmtInt(iters) + ' rho iterations. The private key is now public knowledge.';
+  out.appendChild(head);
+
+  const tilesEl = document.createElement('div');
+  tilesEl.className = 'tiles';
+  tilesEl.style.marginTop = '10px';
+  tilesEl.append(
+    tile('recovered factor p', p, { chip: bitLen(p) + ' bits' }),
+    tile('recovered factor q = n/p', q, { chip: bitLen(q) + ' bits' }),
+    tile('rebuilt private key d′ = e⁻¹ mod φ(n)', d === null ? '—' : d, { chip: d !== null && d === key.d ? 'identical to the real d' : 'bits: ' + (d === null ? 0 : bitLen(d)) }),
+  );
+  out.appendChild(tilesEl);
+
+  if (state.c !== null && d !== null){
+    const m2 = decryptBigInt(state.c, key.n, d);
+    const txt = mToText(m2);
+    const p2 = document.createElement('div');
+    p2.className = 'note';
+    p2.textContent = 'Decrypted the ciphertext using ONLY the public key (n, e) plus the cracked factors — φ(n) and d were rebuilt from scratch:';
+    out.appendChild(p2);
+    const rec = document.createElement('div');
+    rec.className = 'recovered';
+    rec.textContent = txt.length ? txt : '(empty)';
+    out.appendChild(rec);
+    const okBadge = document.createElement('div');
+    okBadge.style.marginTop = '8px';
+    const b = document.createElement('span');
+    const matches = state.m !== null && m2 === state.m;
+    b.className = 'badge ' + (matches ? 'cracked' : 'pending');
+    b.textContent = matches ? '✓ matches the original plaintext — total compromise' : 'differs from original m';
+    okBadge.appendChild(b);
+    out.appendChild(okBadge);
+  } else {
+    const p2 = document.createElement('div');
+    p2.className = 'note';
+    p2.textContent = 'No ciphertext to decrypt yet — encrypt a message in step 2 and break the key again to see the full compromise.';
+    out.appendChild(p2);
+  }
+  $('#atkOutcome').innerHTML = '';
+  $('#atkOutcome').appendChild(out);
+}
+
+function renderSurvived(reason, elapsed, iters){
+  const key = state.key;
+  const out = document.createElement('div');
+  out.className = 'outcome survived';
+  const head = document.createElement('div');
+  head.className = 'outcome-head';
+  const why = reason === 'stopped' ? 'attack stopped after ' + fmtMs(elapsed)
+            : reason === 'timeout' ? 'survived the full ' + fmtMs(elapsed) + ' limit'
+            : 'attack ended (' + reason + ') after ' + fmtMs(elapsed);
+  head.textContent = '🛡 Key held: ' + why + ' — ' + fmtInt(iters) + ' rho iterations found no factor.';
+  out.appendChild(head);
+
+  // expected-work estimate (only meaningful for the big keys)
+  const rate = elapsed > 0 ? Number(iters) * 1000 / elapsed : 1;
+  if (key.bits >= 128 && rate > 0){
+    const log10Steps = Math.log10(1.2533) + (key.bits / 4) * Math.log10(2); // ≈ √(π/2 · √n)
+    const log10Years = log10Steps - Math.log10(rate) - Math.log10(3.156e7);
+    const p = document.createElement('p');
+    p.className = 'note';
+    p.textContent = 'At the observed ' + fmtInt(Math.round(rate)) + ' iterations/s, Pollard\'s rho would need on the order of 10^' +
+      Math.round(log10Years) + ' years for a ' + key.bits + '-bit modulus. The observable universe is about 10^10 years old — this is exactly why real RSA uses ≥ 2048 bits.';
+    out.appendChild(p);
+  } else if (key.bits < 128 && reason === 'timeout') {
+    const p = document.createElement('p');
+    p.className = 'note';
+    p.textContent = 'Pollard\'s rho is probabilistic — an unlucky run can exceed the limit even for small keys. Try again: fresh randomness, fresh cycle.';
+    out.appendChild(p);
+  }
+  if (reason === 'stopped'){
+    const p = document.createElement('p');
+    p.className = 'note';
+    p.textContent = 'You stopped the attack early — the key was not proven safe, the search was just cut short.';
+    out.appendChild(p);
+  }
+  $('#atkOutcome').innerHTML = '';
+  $('#atkOutcome').appendChild(out);
+}
+
+/* ---------- 4. self-tests ---------- */
+
+const TESTS = [
+  {
+    name: 'decrypt(encrypt(m)) == m',
+    why: 'Core correctness: a fresh 64-bit key must round-trip a UTF-8 message (including non-ASCII) exactly.',
+    run(){
+      const k = generateKeyPair(64);
+      const msg = 'héllo!';           // 7 UTF-8 bytes — exactly fits a 64-bit key
+      const m = textToM(msg);
+      const c = encryptBigInt(m, k.n, k.e);
+      const back = decryptBigInt(c, k.n, k.d);
+      const out = mToText(back);
+      const pass = (back === m) && (out === msg);
+      return { pass, detail: 'c = ' + shortNum(c) + '  →  cᵈ mod n ' + (pass ? '== m and decoded text matched exactly' : 'did NOT match: got “' + out + '”') };
+    },
+  },
+  {
+    name: 'wrong private key does NOT recover m',
+    why: 'Only the matching d can undo the encryption — decrypting with another key pair\'s d must produce garbage.',
+    run(){
+      const k = generateKeyPair(64);
+      const k2 = generateKeyPair(64);
+      const m = textToM('secret');        // 6 bytes ≤ 64-bit capacity
+      const c = encryptBigInt(m, k.n, k.e);
+      const wrong = decryptBigInt(c, k.n, k2.d);
+      const pass = wrong !== m;
+      return { pass, detail: 'c^(d₂) mod n₁ = ' + shortNum(wrong) + (pass ? '  ≠ m ✓ (garbage, as it should be)' : '  == m (astronomically unlikely collision!)') };
+    },
+  },
+  {
+    name: 'm ≥ n is rejected',
+    why: 'RSA can only encrypt integers below the modulus; anything larger must be refused with a clear error.',
+    run(){
+      const k = generateKeyPair(64);
+      let threw1 = false, threw2 = false, msgTxt = '';
+      try { encryptBigInt(k.n, k.n, k.e); } catch(e){ threw1 = true; msgTxt = e.message; }
+      try { encryptBigInt(k.n + 1n, k.n, k.e); } catch(e){ threw2 = true; }
+      const pass = threw1 && threw2;
+      return { pass, detail: 'm = n → ' + (threw1 ? 'rejected ✓' : 'ACCEPTED (bug)') + ' · m = n+1 → ' + (threw2 ? 'rejected ✓' : 'ACCEPTED (bug)') + ' · error: “' + msgTxt.slice(0, 80) + '…”' };
+    },
+  },
+  {
+    name: 'same message → same ciphertext',
+    why: 'Textbook RSA is deterministic: identical plaintexts give identical ciphertexts, leaking patterns to any observer.',
+    note: 'This determinism is the reason real RSA needs OAEP padding — production schemes randomize every encryption.',
+    run(){
+      const k = generateKeyPair(64);
+      const m = textToM('same');          // 4 bytes ≤ 64-bit capacity
+      const c1 = encryptBigInt(m, k.n, k.e);
+      const c2 = encryptBigInt(m, k.n, k.e);
+      const pass = c1 === c2;
+      return { pass, detail: 'c₁ = c₂ = ' + shortNum(c1) + (pass ? '  → deterministic ✓ (unsafe without padding — see note)' : '  → differed (unexpected for textbook RSA!)') };
+    },
+  },
+];
+
+function buildTestRows(){
+  const list = $('#testList');
+  list.innerHTML = '';
+  TESTS.forEach((t, i) => {
+    const row = document.createElement('div');
+    row.className = 'test-row';
+    row.innerHTML =
+      '<div class="test-main">' +
+        '<div class="test-name">' + (i + 1) + '. <span class="tn"></span></div>' +
+        '<div class="test-why"></div>' +
+        (t.note ? '<div class="test-why" style="color:var(--warn)"></div>' : '') +
+        '<div class="test-detail"></div>' +
+      '</div>' +
+      '<span class="badge pending">PENDING</span>';
+    row.querySelector('.tn').textContent = t.name;
+    row.querySelector('.test-why').textContent = t.why;
+    if (t.note) row.querySelectorAll('.test-why')[1].textContent = '↳ ' + t.note;
+    list.appendChild(row);
+    t._row = row;
+  });
+}
+
+function setTestStatus(t, cls, label, detail){
+  const badge = t._row.querySelector('.badge');
+  badge.className = 'badge ' + cls;
+  badge.textContent = label;
+  const d = t._row.querySelector('.test-detail');
+  if (detail){ d.textContent = detail; d.classList.add('show'); }
+  else { d.classList.remove('show'); d.textContent = ''; }
+}
+
+async function runTests(){
+  const btn = $('#btnTests'), verdict = $('#testsVerdict');
+  btn.disabled = true;
+  verdict.textContent = 'running…';
+  let allPass = true;
+  for (const t of TESTS){
+    setTestStatus(t, 'running', 'RUNNING…', '');
+    await frame(40);
+    try {
+      const r = t.run();
+      if (!r.pass) allPass = false;
+      setTestStatus(t, r.pass ? 'pass' : 'fail', r.pass ? 'PASS' : 'FAIL', r.detail);
+    } catch(err){
+      allPass = false;
+      setTestStatus(t, 'fail', 'FAIL', 'exception: ' + err.message);
+    }
+    await frame(40);
+  }
+  verdict.textContent = allPass ? 'All 4 tests PASSED ✓' : 'Some tests FAILED ✗';
+  verdict.style.color = allPass ? 'var(--ok)' : 'var(--bad)';
+  btn.disabled = false;
+}
+
+/* ---------- demo ---------- */
+
+async function runDemo(){
+  if (ATK.running) return;
+  const btn = $('#btnDemo');
+  btn.disabled = true;
+  try {
+    selectSize(64);
+    await generateKey();
+    await frame(300);
+    $('#msgInput').value = 'Attack!';   // 7 bytes — fits the 64-bit demo key
+    updateCapHint();
+    await frame(200);
+    encryptNow();
+    $('#cipher').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    await frame(600);
+    $('#attack').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    await frame(300);
+    startAttack();
+  } catch(e){
+    toast('Demo failed: ' + e.message);
+  } finally {
+    setTimeout(() => { btn.disabled = false; }, 500);
+  }
+}
+
+/* ---------- init / wiring ---------- */
+
+async function init(){
+  // fatal-context check
+  if (typeof crypto === 'undefined' || !crypto.getRandomValues){
+    document.body.insertAdjacentHTML('afterbegin',
+      '<div class="wrap"><div class="banner" style="margin:12px 0">crypto.getRandomValues is unavailable — this app needs a secure (HTTPS/localhost) context.</div></div>');
+  }
+
+  // size pills
+  const sb = $('#sizeBtns');
+  for (const bits of SIZES){
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pill';
+    b.dataset.bits = bits;
+    b.textContent = bits + 'b';
+    b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', () => selectSize(bits));
+    sb.appendChild(b);
+  }
+  selectSize(64);
+
+  // buttons
+  $('#btnGen').addEventListener('click', () => generateKey());
+  $('#btnEnc').addEventListener('click', encryptNow);
+  $('#btnDec').addEventListener('click', decryptNow);
+  $('#btnSample').addEventListener('click', () => {
+    const cap = state.key ? maxMsgBytes(state.key.n) : 0;
+    $('#msgInput').value = cap >= 15 ? 'Attack at dawn!' : 'Attack!';
+    updateCapHint();
+    $('#msgInput').focus();
+  });
+  $('#msgInput').addEventListener('input', updateCapHint);
+  $('#btnBreak').addEventListener('click', startAttack);
+  $('#btnStop').addEventListener('click', stopAttack);
+  $('#btnClearRes').addEventListener('click', () => {
+    state.results = [];
+    saveResults(); renderTable(); renderChart();
+    toast('Attack log cleared');
+  });
+  $('#btnTests').addEventListener('click', runTests);
+  $('#btnDemo').addEventListener('click', runDemo);
+
+  buildTestRows();
+  renderTable();
+  renderChart();
+
+  // probe worker support (preview environments may disable workers → time-sliced fallback)
+  state.workerOK = await probeWorker();
+  chipUpdate();
+
+  // start with a ready-to-play 64-bit key
+  await generateKey();
+}
+
+init();
+
+})();
+</script>
+</body>
+</html>
