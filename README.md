@@ -1,5 +1,7 @@
 # RSA From Scratch
 
+Live demo: https://obitouchiha930.github.io/rsa-from-scratch/
+
 A small, self-contained educational RSA demo built with plain HTML/CSS/JavaScript (native `BigInt`, no crypto libraries). It generates RSA keys, encrypts/decrypts messages, and demonstrates a Pollard rho factorization attack on small keys. The core math is implemented by hand in the browser.
 
 **Live usage:** open `index.html` in a browser (or serve the folder locally and open it).
@@ -21,6 +23,25 @@ Independent checks were run against the extracted JS RSA core (copied as-is from
 - **Miller-Rabin primality:** known primes accepted; Carmichael numbers **561, 1105, 1729, 2465** rejected.
 - **10/10** generated keys (5 × 512-bit, 5 × 1024-bit) passed checks: exact `p/q/n` bit lengths, `gcd(e, phi) == 1`, JS `d == Python pow(e, -1, phi)`, and **200/200** random-message roundtrips matched Python decryption.
 - **Attack (Pollard rho):** a 64-bit key was factored in ~**48 ms** (99,582 iterations, extracted JS implementation). A 1024-bit key survived 30 s / 30.7M iterations (did not factor within the time limit).
+
+## How to reproduce the verification
+
+These are the actual scripts in `verify/` (run from the repo root):
+
+```bash
+# Cross-check JS RSA math against Python (d, encrypt, Miller-Rabin, roundtrips, m>=n rejection)
+python verify/cross_check.py
+
+# Generate 5x512-bit + 5x1024-bit keys with the extracted JS implementation
+node verify/key_check.js > verify/key_check_out.json
+
+# Verify generated keys with Python (bit lengths, primality, gcd, d, 20 roundtrips/key)
+python verify/check_keys.py
+```
+
+Notes:
+- `verify/cross_check.py` calls `verify/harness.js` (Node) to exercise the extracted JS core.
+- The scripts write/use artifacts in `verify/` (e.g. `rsa_core.js`, `rsa_core_export.js`, `key_check_out.json`).
 
 ## Known limitations
 

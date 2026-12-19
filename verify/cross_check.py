@@ -1,6 +1,6 @@
 ﻿import subprocess, json, sys, os, random, time
 
-NODE = r"C:\Program Files\nodejs\node.exe" if os.path.exists(r"C:\Program Files\nodejs\node.exe") else "node"
+NODE = os.environ.get("NODE", "node")
 HARNESS = os.path.join("verify", "harness.js")
 
 def node(*args):
